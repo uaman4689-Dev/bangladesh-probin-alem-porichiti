@@ -44,7 +44,7 @@ function isAdmin(req, res, next) {
   const token = req.cookies?.[COOKIE_NAME] || (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(COOKIE_NAME + '='))?.slice(COOKIE_NAME.length + 1);
   if (!token) return res.status(401).json({ error: 'অ্যাডমিন লগইন প্রয়োজন।' });
   const [payload, signature] = decodeURIComponent(token).split('.');
-  if (!payload || !signature || !crypto.timingSafeEqual(Buffer.from(sign(payload)), Buffer.from(signature))) return res.status(401).json({ error: 'লগইন সেশন সঠিক নয়।' });
+  const expectedSignature = payload ? sign(payload) : '';\n  if (!payload || !signature || signature.length !== expectedSignature.length || !crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature))) return res.status(401).json({ error: 'লগইন সেশন সঠিক নয়।' });
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     if (data.exp < Date.now()) return res.status(401).json({ error: 'সেশনের মেয়াদ শেষ। আবার লগইন করুন।' });
@@ -75,7 +75,7 @@ async function updateRow(rowNumber, values) {
   });
 }
 
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', storage: 'google-sheets-configured' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', storageConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_SHEET_ID) }));
 
 app.get('/api/scholars', async (req, res) => {
   try {
@@ -144,5 +144,5 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
 });
 
 app.get('/api/admin/session', isAdmin, (req, res) => res.json({ ok: true }));
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get(/.*/, (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log('Archive server listening on ' + PORT));
