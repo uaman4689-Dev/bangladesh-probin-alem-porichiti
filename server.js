@@ -102,10 +102,16 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
     if (!name) return res.status(400).json({ error: 'আলেমের নাম দেওয়া আবশ্যক।' });
     if (req.file && (!['image/jpeg','image/png','image/webp'].includes(req.file.mimetype) || req.file.size > 5 * 1024 * 1024)) return res.status(400).json({ error: 'শুধু JPG, PNG বা WebP ছবি দিন; সর্বোচ্চ ৫ MB।' });
     let photoFileId = '';
+    let photoUploadWarning = false;
     if (req.file) {
-      const drive = getDrive();
-      const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id', supportsAllDrives: true });
-      photoFileId = photo.data.id;
+      try {
+        const drive = getDrive();
+        const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id', supportsAllDrives: true });
+        photoFileId = photo.data.id;
+      } catch (photoErr) {
+        photoUploadWarning = true;
+        console.error('Scholar photo upload failed; saving text submission without photo:', photoErr.message);
+      }
     }
     const record = {
       id: crypto.randomUUID(), status: 'PENDING', name, photoFileId,
@@ -122,7 +128,7 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
       createdAt: new Date().toISOString(), recordType: 'SCHOLAR', photoFileId
     };
     await appendRecord(record);
-    res.status(201).json({ ok: true, message: 'তথ্য জমা হয়েছে। যাচাই শেষে প্রকাশ করা হবে।', id: record.id });
+    res.status(201).json({ ok: true, message: photoUploadWarning ? 'তথ্য জমা হয়েছে। তবে ছবিটি সংরক্ষণ হয়নি; পরে Admin ছবিটি যোগ করবেন।' : 'তথ্য জমা হয়েছে। যাচাই শেষে প্রকাশ করা হবে।', photoUploadWarning, id: record.id });
   } catch (err) { console.error(err); res.status(503).json({ error: 'এখন তথ্য জমা নেওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।' }); }
 });
 
