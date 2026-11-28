@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#12382f"/><path d="M256 62 450 256 256 450 62 256Z" fill="none" stroke="#d8bd7e" stroke-width="15"/><path d="M256 111 401 256 256 401 111 256Z" fill="none" stroke="#d8bd7e" stroke-width="9"/><path d="M256 164 348 256 256 348 164 256Z" fill="none" stroke="#d8bd7e" stroke-width="8"/><circle cx="256" cy="256" r="43" fill="#d8bd7e"/><path d="M256 190v132M190 256h132" stroke="#12382f" stroke-width="12" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="أهل العلم">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b2c25"/><stop offset="1" stop-color="#1b5142"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0dda8"/><stop offset=".52" stop-color="#c9a96a"/><stop offset="1" stop-color="#a98242"/></linearGradient>
+ <pattern id="grain" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M12 1 23 12 12 23 1 12Z" fill="none" stroke="#d8bd7e" stroke-opacity=".08" stroke-width="1"/></pattern>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#grain)"/>
+<path d="M64 448V231C64 125 146 55 256 55s192 70 192 176v217" fill="none" stroke="url(#gold)" stroke-width="9"/>
+<path d="M91 448V235c0-91 67-153 165-153s165 62 165 153v213" fill="none" stroke="#d8bd7e" stroke-opacity=".55" stroke-width="3"/>
+<path d="M120 448V242c0-77 53-126 136-126s136 49 136 126v206" fill="none" stroke="#d8bd7e" stroke-opacity=".28" stroke-width="2"/>
+<path d="M256 103 273 132 306 126 300 159 329 176 300 193 306 226 273 220 256 249 239 220 206 226 212 193 183 176 212 159 206 126 239 132Z" fill="none" stroke="url(#gold)" stroke-width="3" opacity=".8"/>
+<text x="256" y="302" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Noto Naskh Arabic, Amiri, serif" font-size="82" font-weight="700" fill="url(#gold)">أهل العلم</text>
+<path d="M154 342Q205 322 256 345Q307 322 358 342V393Q307 374 256 397Q205 374 154 393Z" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"/>
+<path d="M256 346V397" stroke="#d8bd7e" stroke-width="3"/>
+<path d="M173 423H339" stroke="#d8bd7e" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+<circle cx="256" cy="423" r="6" fill="#d8bd7e"/>
+</svg>
