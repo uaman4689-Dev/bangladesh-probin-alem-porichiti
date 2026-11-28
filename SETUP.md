@@ -39,3 +39,4 @@ id | status | name | division | district | upazila | institution | bio | submitt
 - অনুমোদনের আগে তথ্য প্রকাশ হয় না।
 - Render Free service নিষ্ক্রিয় থাকলে প্রথম request-এ চালু হতে কিছুটা সময় লাগতে পারে।
 - এই পর্যায়ে admin session server restart/deploy হলে শেষ হয়ে যাবে; আবার login করলেই হবে।
+\n\n## Private file upload\n- Admin dashboard-এ PDF/JPG/PNG সর্বোচ্চ 12 MB ফাইল আপলোড করা যায়।\n- ফাইল private Drive folder-এ থাকবে; public sharing স্বয়ংক্রিয়ভাবে চালু করা হয় না।\n- Drive upload/list API: `/api/admin/files` (admin login required)।\n
