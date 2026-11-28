@@ -1,0 +1,148 @@
+const express = require('express');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const { google } = require('googleapis');
+
+const app = express();
+const PORT = process.env.PORT || 10000;
+const COOKIE_NAME = 'alem_admin';
+const SESSION_TTL = 8 * 60 * 60 * 1000;
+const REQUIRED_ENV = ['GOOGLE_SERVICE_ACCOUNT_JSON', 'GOOGLE_SHEET_ID', 'ADMIN_PASSWORD', 'SESSION_SECRET'];
+
+app.disable('x-powered-by');
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(express.json({ limit: '1mb' }));
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+let sheetsClient;
+function getSheets() {
+  if (sheetsClient) return sheetsClient;
+  for (const key of REQUIRED_ENV) if (!process.env[key]) throw new Error('Server configuration missing: ' + key);
+  const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const auth = new google.auth.GoogleAuth({
+    credentials,
+    scopes: ['https://www.googleapis.com/auth/spreadsheets']
+  });
+  sheetsClient = google.sheets({ version: 'v4', auth });
+  return sheetsClient;
+}
+const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
+const range = 'Records!A:L';
+const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType'];
+
+function sign(value) {
+  return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('hex');
+}
+function makeToken() {
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + SESSION_TTL })).toString('base64url');
+  return payload + '.' + sign(payload);
+}
+function isAdmin(req, res, next) {
+  const token = req.cookies?.[COOKIE_NAME] || (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(COOKIE_NAME + '='))?.slice(COOKIE_NAME.length + 1);
+  if (!token) return res.status(401).json({ error: 'অ্যাডমিন লগইন প্রয়োজন।' });
+  const [payload, signature] = decodeURIComponent(token).split('.');
+  if (!payload || !signature || !crypto.timingSafeEqual(Buffer.from(sign(payload)), Buffer.from(signature))) return res.status(401).json({ error: 'লগইন সেশন সঠিক নয়।' });
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (data.exp < Date.now()) return res.status(401).json({ error: 'সেশনের মেয়াদ শেষ। আবার লগইন করুন।' });
+  } catch { return res.status(401).json({ error: 'লগইন সেশন সঠিক নয়।' }); }
+  next();
+}
+async function readRows() {
+  const api = getSheets();
+  const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
+  return result.data.values || [];
+}
+async function appendRecord(record) {
+  const api = getSheets();
+  await api.spreadsheets.values.append({
+    spreadsheetId: spreadsheetId(), range, valueInputOption: 'USER_ENTERED',
+    insertDataOption: 'INSERT_ROWS', requestBody: { values: [[
+      record.id, record.status, record.name, record.division, record.district,
+      record.upazila, record.institution, record.bio, record.submitterContact,
+      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR'
+    ]] }
+  });
+}
+async function updateRow(rowNumber, values) {
+  const api = getSheets();
+  await api.spreadsheets.values.update({
+    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':L' + rowNumber,
+    valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
+  });
+}
+
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', storage: 'google-sheets-configured' }));
+
+app.get('/api/scholars', async (req, res) => {
+  try {
+    const rows = await readRows();
+    const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
+      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10] }));
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ scholars: records });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
+});
+
+app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'আলেমের নাম দেওয়া আবশ্যক।' });
+    const record = {
+      id: crypto.randomUUID(), status: 'PENDING', name,
+      division: String(body.division || '').trim().slice(0, 80),
+      district: String(body.district || '').trim().slice(0, 80),
+      upazila: String(body.upazila || '').trim().slice(0, 80),
+      institution: String(body.institution || '').trim().slice(0, 180),
+      bio: String(body.bio || '').trim().slice(0, 5000),
+      submitterContact: String(body.submitterContact || '').trim().slice(0, 180),
+      createdAt: new Date().toISOString(), recordType: 'SCHOLAR'
+    };
+    await appendRecord(record);
+    res.status(201).json({ ok: true, message: 'তথ্য জমা হয়েছে। যাচাই শেষে প্রকাশ করা হবে।', id: record.id });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'এখন তথ্য জমা নেওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।' }); }
+});
+
+app.post('/api/admin/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8 }), (req, res) => {
+  const password = String(req.body?.password || '');
+  const expected = process.env.ADMIN_PASSWORD || '';
+  const a = Buffer.from(password), b = Buffer.from(expected);
+  if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'পাসওয়ার্ড সঠিক নয়।' });
+  res.setHeader('Set-Cookie', COOKIE_NAME + '=' + makeToken() + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800');
+  res.json({ ok: true });
+});
+app.post('/api/admin/logout', (req, res) => {
+  res.setHeader('Set-Cookie', COOKIE_NAME + '=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');
+  res.json({ ok: true });
+});
+app.get('/api/admin/submissions', isAdmin, async (req, res) => {
+  try {
+    const rows = await readRows();
+    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR' })).filter(r => r.status === 'PENDING');
+    res.json({ submissions });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'তালিকা লোড করা যায়নি।' }); }
+});
+app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res) => {
+  try {
+    const rowNumber = Number(req.params.rowNumber);
+    if (!Number.isInteger(rowNumber) || rowNumber < 2) return res.status(400).json({ error: 'রেকর্ড নম্বর সঠিক নয়।' });
+    const decision = req.body?.decision;
+    if (!['APPROVED','REJECTED'].includes(decision)) return res.status(400).json({ error: 'সিদ্ধান্ত সঠিক নয়।' });
+    const rows = await readRows();
+    const current = rows[rowNumber - 1];
+    if (!current || current[1] !== 'PENDING') return res.status(409).json({ error: 'এই তথ্যটি আর Pending অবস্থায় নেই। তালিকা রিফ্রেশ করুন।' });
+    current[1] = decision;
+    current[10] = decision === 'APPROVED' ? new Date().toISOString() : '';
+    while (current.length < headers.length) current.push('');
+    await updateRow(rowNumber, current.slice(0, headers.length));
+    res.json({ ok: true, message: decision === 'APPROVED' ? 'পরিচিতি অনুমোদিত হয়েছে।' : 'তথ্যটি বাতিল করা হয়েছে।' });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।' }); }
+});
+
+app.get('/api/admin/session', isAdmin, (req, res) => res.json({ ok: true }));
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.listen(PORT, () => console.log('Archive server listening on ' + PORT));
