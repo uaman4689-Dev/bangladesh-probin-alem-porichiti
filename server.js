@@ -32,7 +32,7 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'Records!A1:R';
+const range = 'Records!A:R';
 const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent'];
 
 function sign(value) {
@@ -235,7 +235,7 @@ app.get('/api/admin/google/callback', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Drive connection</title><main style="font:16px system-ui;max-width:760px;margin:40px auto;padding:20px"><h2>Google Drive অনুমতি সফল হয়েছে</h2><p>নিচের Refresh Token কপি করে Render → Environment-এ <b>GOOGLE_OAUTH_REFRESH_TOKEN</b> নামে Secret হিসেবে যোগ করুন। এটি কাউকে দেবেন না, GitHub-এ রাখবেন না।</p><textarea id="t" style="width:100%;height:110px" readonly>' + token + '</textarea><p><button onclick="navigator.clipboard.writeText(document.getElementById(\'t\').value)">Copy token</button></p><p>তারপর Render-এ Save Changes দিন। Deploy/Restart হলে Drive upload চালু হবে।</p><a href="/admin.html">Admin Panel</a></main>');
   } catch (err) { console.error('Google OAuth callback failed:', err.message); res.status(503).send('Google Drive সংযোগ সম্পন্ন হয়নি। Admin panel থেকে আবার চেষ্টা করুন।'); }
-}
+});
 app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'PDF, JPG বা PNG ফাইল নির্বাচন করুন (সর্বোচ্চ ১২ MB)।' });
