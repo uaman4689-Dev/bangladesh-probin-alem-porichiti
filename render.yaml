@@ -17,3 +17,5 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        sync: false
