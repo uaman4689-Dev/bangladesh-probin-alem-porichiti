@@ -1,0 +1,18 @@
+{
+  "name": "বাংলাদেশ প্রবীণ আলেম পরিচিতি",
+  "short_name": "প্রবীণ আলেম",
+  "description": "বাংলাদেশের প্রবীণ আলেমদের পরিচিতি ও অবদান সংরক্ষণ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f5ef",
+  "theme_color": "#12382f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
