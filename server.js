@@ -32,8 +32,8 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'Records!A:L';
-const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType'];
+const range = 'Records!A:N';
+const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl'];
 
 function sign(value) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('hex');
@@ -57,7 +57,12 @@ function isAdmin(req, res, next) {
 async function readRows() {
   const api = getSheets();
   const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
-  return result.data.values || [];
+  const rows = result.data.values || [];
+  if (rows.length && headers.some((h, i) => rows[0][i] !== h)) {
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'Records!A1:N1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
+    rows[0] = headers;
+  }
+  return rows;
 }
 async function appendRecord(record) {
   const api = getSheets();
@@ -66,7 +71,7 @@ async function appendRecord(record) {
     insertDataOption: 'INSERT_ROWS', requestBody: { values: [[
       record.id, record.status, record.name, record.division, record.district,
       record.upazila, record.institution, record.bio, record.submitterContact,
-      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR'
+      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || ''
     ]] }
   });
 }
@@ -84,26 +89,33 @@ app.get('/api/scholars', async (req, res) => {
   try {
     const rows = await readRows();
     const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
-      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10] }));
+      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[13] || '' }));
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ scholars: records });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
 });
 
-app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), async (req, res) => {
+app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), upload.single('photo'), async (req, res) => {
   try {
     const body = req.body || {};
     const name = String(body.name || '').trim().slice(0, 120);
     if (!name) return res.status(400).json({ error: 'আলেমের নাম দেওয়া আবশ্যক।' });
+    if (req.file && (!['image/jpeg','image/png','image/webp'].includes(req.file.mimetype) || req.file.size > 5 * 1024 * 1024)) return res.status(400).json({ error: 'শুধু JPG, PNG বা WebP ছবি দিন; সর্বোচ্চ ৫ MB।' });
+    let photoFileId = '';
+    if (req.file) {
+      const drive = getDrive();
+      const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id' });
+      photoFileId = photo.data.id;
+    }
     const record = {
-      id: crypto.randomUUID(), status: 'PENDING', name,
+      id: crypto.randomUUID(), status: 'PENDING', name, photoFileId,
       division: String(body.division || '').trim().slice(0, 80),
       district: String(body.district || '').trim().slice(0, 80),
       upazila: String(body.upazila || '').trim().slice(0, 80),
       institution: String(body.institution || '').trim().slice(0, 180),
       bio: String(body.bio || '').trim().slice(0, 5000),
       submitterContact: String(body.submitterContact || '').trim().slice(0, 180),
-      createdAt: new Date().toISOString(), recordType: 'SCHOLAR'
+      createdAt: new Date().toISOString(), recordType: 'SCHOLAR', photoFileId
     };
     await appendRecord(record);
     res.status(201).json({ ok: true, message: 'তথ্য জমা হয়েছে। যাচাই শেষে প্রকাশ করা হবে।', id: record.id });
@@ -125,7 +137,7 @@ app.post('/api/admin/logout', (req, res) => {
 app.get('/api/admin/submissions', isAdmin, async (req, res) => {
   try {
     const rows = await readRows();
-    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR' })).filter(r => r.status === 'PENDING');
+    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
     res.json({ submissions });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তালিকা লোড করা যায়নি।' }); }
 });
@@ -140,6 +152,12 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     if (!current || current[1] !== 'PENDING') return res.status(409).json({ error: 'এই তথ্যটি আর Pending অবস্থায় নেই। তালিকা রিফ্রেশ করুন।' });
     current[1] = decision;
     current[10] = decision === 'APPROVED' ? new Date().toISOString() : '';
+    while (current.length < headers.length) current.push('');
+    if (decision === 'APPROVED' && current[12]) {
+      const drive = getDrive();
+      await drive.permissions.create({ fileId: current[12], requestBody: { role: 'reader', type: 'anyone' }, fields: 'id' });
+      current[13] = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(current[12]);
+    }
     while (current.length < headers.length) current.push('');
     await updateRow(rowNumber, current.slice(0, headers.length));
     res.json({ ok: true, message: decision === 'APPROVED' ? 'পরিচিতি অনুমোদিত হয়েছে।' : 'তথ্যটি বাতিল করা হয়েছে।' });
@@ -176,6 +194,15 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
     });
     res.json({ files: result.data.files || [] });
   } catch (err) { console.error(err); res.status(503).json({ error: 'Drive ফাইলের তালিকা পাওয়া যায়নি।' }); }
+});
+
+app.get('/api/admin/photo/:fileId', isAdmin, async (req, res) => {
+  try {
+    const drive = getDrive();
+    const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media' }, { responseType: 'stream' });
+    res.setHeader('Content-Type', 'image/jpeg');
+    result.data.pipe(res);
+  } catch (err) { console.error(err); res.status(404).end(); }
 });
 
 app.get('/api/admin/session', isAdmin, (req, res) => res.json({ ok: true }));
