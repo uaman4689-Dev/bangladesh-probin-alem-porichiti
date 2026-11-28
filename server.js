@@ -4,11 +4,13 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { google } = require('googleapis');
+const multer = require('multer');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
 const COOKIE_NAME = 'alem_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 }, fileFilter: (req, file, cb) => cb(null, ['application/pdf','image/jpeg','image/png'].includes(file.mimetype)) });
 const REQUIRED_ENV = ['GOOGLE_SERVICE_ACCOUNT_JSON', 'GOOGLE_SHEET_ID', 'ADMIN_PASSWORD', 'SESSION_SECRET'];
 
 app.disable('x-powered-by');
@@ -24,7 +26,7 @@ function getSheets() {
   const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
   const auth = new google.auth.GoogleAuth({
     credentials,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets']
+    scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive.file']
   });
   sheetsClient = google.sheets({ version: 'v4', auth });
   return sheetsClient;
@@ -76,7 +78,7 @@ async function updateRow(rowNumber, values) {
   });
 }
 
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', storageConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_SHEET_ID) }));
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', sheetsConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_SHEET_ID), driveConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_DRIVE_FOLDER_ID) }));
 
 app.get('/api/scholars', async (req, res) => {
   try {
@@ -142,6 +144,38 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     await updateRow(rowNumber, current.slice(0, headers.length));
     res.json({ ok: true, message: decision === 'APPROVED' ? 'পরিচিতি অনুমোদিত হয়েছে।' : 'তথ্যটি বাতিল করা হয়েছে।' });
   } catch (err) { console.error(err); res.status(503).json({ error: 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।' }); }
+});
+
+
+function getDrive() {
+  if (!process.env.GOOGLE_DRIVE_FOLDER_ID) throw new Error('Google Drive folder is not configured');
+  const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '{}');
+  const auth = new google.auth.GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/drive.file'] });
+  return google.drive({ version: 'v3', auth });
+}
+app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'PDF, JPG বা PNG ফাইল নির্বাচন করুন (সর্বোচ্চ ১২ MB)।' });
+    const drive = getDrive();
+    const safeName = req.file.originalname.replace(/[\\/\\\\]/g, '_').slice(0, 150);
+    const result = await drive.files.create({
+      requestBody: { name: safeName, mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private archive upload; uploaded via admin panel' },
+      media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) },
+      fields: 'id,name,mimeType,size,createdTime,webViewLink'
+    });
+    res.status(201).json({ ok: true, file: { id: result.data.id, name: result.data.name, mimeType: result.data.mimeType, size: result.data.size, createdTime: result.data.createdTime } });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'Drive-এ ফাইল সংরক্ষণ করা যায়নি। Drive folder permission ও credentials পরীক্ষা করুন।' }); }
+});
+app.get('/api/admin/files', isAdmin, async (req, res) => {
+  try {
+    const drive = getDrive();
+    const result = await drive.files.list({
+      q: "'" + process.env.GOOGLE_DRIVE_FOLDER_ID + "' in parents and trashed=false",
+      pageSize: 50, orderBy: 'createdTime desc',
+      fields: 'files(id,name,mimeType,size,createdTime)'
+    });
+    res.json({ files: result.data.files || [] });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'Drive ফাইলের তালিকা পাওয়া যায়নি।' }); }
 });
 
 app.get('/api/admin/session', isAdmin, (req, res) => res.json({ ok: true }));
