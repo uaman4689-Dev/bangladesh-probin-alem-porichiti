@@ -32,7 +32,7 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'Records!A:R';
+const range = 'recoreds!A:R';
 const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent'];
 
 function sign(value) {
@@ -59,7 +59,7 @@ async function readRows() {
   const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
   const rows = result.data.values || [];
   if (rows.length && headers.some((h, i) => rows[0][i] !== h)) {
-    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'Records!A1:R1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'recoreds!A1:R1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
     rows[0] = headers;
   }
   return rows;
@@ -78,7 +78,7 @@ async function appendRecord(record) {
 async function updateRow(rowNumber, values) {
   const api = getSheets();
   await api.spreadsheets.values.update({
-    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':R' + rowNumber,
+    spreadsheetId: spreadsheetId(), range: 'recoreds!A' + rowNumber + ':R' + rowNumber,
     valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
   });
 }
