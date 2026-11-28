@@ -5,7 +5,7 @@
 2. প্রথম tab-এর নাম দিন Records।
 3. প্রথম row-তে এই header-গুলো একই ক্রমে বসান:
 
-id | status | name | division | district | upazila | institution | bio | submitterContact | createdAt | approvedAt | recordType | photoFileId | photoUrl
+id | status | name | division | district | upazila | institution | bio | submitterContact | createdAt | approvedAt | recordType | photoFileId | photoUrl | institutionAddress | meetingAvailability | meetingContact | meetingContactPublicConsent | scholarTypes | meetingContactName | meetingContactRole
 
 4. Spreadsheet URL থেকে /d/ এবং /edit-এর মাঝের অংশটি কপি করুন। এটিই GOOGLE_SHEET_ID।
 
