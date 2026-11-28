@@ -126,6 +126,26 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
   } catch (err) { console.error(err); res.status(503).json({ error: 'এখন তথ্য জমা নেওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।' }); }
 });
 
+
+app.post('/api/meeting-requests', rateLimit({ windowMs: 60 * 60 * 1000, limit: 5 }), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const scholarName = String(body.scholarName || '').trim().slice(0, 120);
+    const visitorName = String(body.visitorName || '').trim().slice(0, 120);
+    const phone = String(body.phone || '').trim().slice(0, 40);
+    if (!scholarName || !visitorName || !phone) return res.status(400).json({ error: 'আলেমের নাম, আপনার নাম ও যোগাযোগ নম্বর আবশ্যক।' });
+    const record = {
+      id: crypto.randomUUID(), status: 'PENDING', name: scholarName,
+      division: '', district: '', upazila: '', institution: '',
+      bio: 'সাক্ষাতের অনুরোধকারী: ' + visitorName + '\nউদ্দেশ্য/বার্তা: ' + String(body.message || '').trim().slice(0, 1000),
+      submitterContact: phone, createdAt: new Date().toISOString(),
+      recordType: 'MEETING_REQUEST'
+    };
+    await appendRecord(record);
+    res.status(201).json({ ok: true, message: 'সাক্ষাতের অনুরোধ জমা হয়েছে। যাচাইয়ের পর যোগাযোগ করা হবে।' });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'অনুরোধ জমা নেওয়া যাচ্ছে না। পরে চেষ্টা করুন।' }); }
+});
+
 app.post('/api/admin/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8 }), (req, res) => {
   const password = String(req.body?.password || '');
   const expected = process.env.ADMIN_PASSWORD || '';
