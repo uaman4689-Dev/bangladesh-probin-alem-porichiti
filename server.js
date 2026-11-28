@@ -43,7 +43,7 @@ function makeToken() {
 function isAdmin(req, res, next) {
   const token = req.cookies?.[COOKIE_NAME] || (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(COOKIE_NAME + '='))?.slice(COOKIE_NAME.length + 1);
   if (!token) return res.status(401).json({ error: 'অ্যাডমিন লগইন প্রয়োজন।' });
-  const [payload, signature] = decodeURIComponent(token).split('.');
+  const [payload, signature] = token.split('.');
   const expectedSignature = payload ? sign(payload) : '';
   if (!payload || !signature || signature.length !== expectedSignature.length || !crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature))) return res.status(401).json({ error: 'লগইন সেশন সঠিক নয়।' });
   try {
