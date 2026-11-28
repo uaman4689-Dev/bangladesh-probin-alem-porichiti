@@ -11,7 +11,7 @@
 - [x] Approve/reject workflow
 - [x] Google Sheets-backed records API
 - [x] Render free web service Blueprint
-- [ ] Google Drive file/PDF storage
+- [x] Private Google Drive file upload and listing API (admin-only)
 - [ ] Individual scholar PDF request workflow
 - [ ] Production deployment and end-to-end verification
 
@@ -28,7 +28,7 @@
 - Node.js + Express API
 - Google Sheets as the current structured record store
 - Render free web service (may sleep when inactive)
-- Google Drive file storage is a planned next milestone and is not yet active.
+- Private Google Drive upload API is implemented; it becomes active after Drive API credentials and folder permissions are configured.
 
 ## Setup
 
@@ -36,7 +36,7 @@ Follow [SETUP.md](./SETUP.md) to create the Google Sheet, configure a Google Clo
 
 Required Render environment variables:
 - GOOGLE_SERVICE_ACCOUNT_JSON
-- GOOGLE_SHEET_ID
+- GOOGLE_SHEET_ID\n- GOOGLE_DRIVE_FOLDER_ID
 - ADMIN_PASSWORD
 - SESSION_SECRET
 
