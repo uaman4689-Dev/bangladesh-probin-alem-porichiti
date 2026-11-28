@@ -2,31 +2,52 @@
 
 বাংলাদেশের প্রবীণ আলেমদের পরিচয়, জীবন ও দ্বীনি অবদান সম্মানের সঙ্গে সংরক্ষণের জন্য একটি বাংলা ওয়েব উদ্যোগ।
 
-## বর্তমান অবস্থা
+## বর্তমান কাজ
 
-- [x] Premium, responsive Bengali homepage UI
-- [x] Name and location filter interaction (demo data only)
-- [x] Profile preview modal
-- [x] Scholar information submission form UI
-- [ ] Secure admin login and review workflow
-- [ ] Google OAuth + private Google Drive storage
-- [ ] Google Sheets register for submitted/approved records
-- [ ] Individual scholar PDF request and admin fulfillment
-- [ ] Deployment and production verification
+- [x] Premium, responsive Bengali public homepage
+- [x] Live scholar directory API (approved profiles only)
+- [x] Public information submission form → Pending record
+- [x] Private admin login and review dashboard
+- [x] Approve/reject workflow
+- [x] Google Sheets-backed records API
+- [x] Render free web service Blueprint
+- [ ] Google Drive file/PDF storage
+- [ ] Individual scholar PDF request workflow
+- [ ] Production deployment and end-to-end verification
 
 ## Privacy principles
 
 - Only approved, publication-safe information appears publicly.
 - Private home addresses, private phone numbers, submitter details and sensitive information must not be exposed.
+- Submitter contact is visible only in the private admin dashboard.
 - Do not add real scholar information without reliable verification and appropriate permission.
-- PDF requests are handled individually by the administrator; there is no bulk public export.
+- PDF requests will be handled individually; there is no bulk public export.
 
-## Run locally
+## Technology
 
-This first UI milestone is a static page. Open `index.html` in a browser, or serve the repository with any static web server.
+- Node.js + Express API
+- Google Sheets as the current structured record store
+- Render free web service (may sleep when inactive)
+- Google Drive file storage is a planned next milestone and is not yet active.
 
-The current forms and sample profiles are **demo-only**. No data is transmitted or stored yet. Google Drive/Sheets integration must be configured before accepting real submissions.
+## Setup
 
-## Free-first deployment plan
+Follow [SETUP.md](./SETUP.md) to create the Google Sheet, configure a Google Cloud service account, and deploy the Render Blueprint.
 
-Start with a free static hosting tier and Google Drive/Sheets APIs. Free hosting may sleep or have usage limits. Google OAuth credentials must be created by the project owner and stored only as hosting environment secrets; never commit credentials to this repository.
+Required Render environment variables:
+- GOOGLE_SERVICE_ACCOUNT_JSON
+- GOOGLE_SHEET_ID
+- ADMIN_PASSWORD
+- SESSION_SECRET
+
+Never commit service-account credentials or passwords to GitHub, and never send them in chat.
+
+## Routes
+
+- Public site: /
+- Admin dashboard: /admin.html
+- Public approved directory API: /api/scholars
+- Public submission API: /api/submissions
+- Health check: /api/health
+
+The app is not production-ready until Google credentials are configured, the Records sheet is prepared, and the deployed workflow is tested end-to-end.
