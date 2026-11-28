@@ -78,7 +78,7 @@ async function appendRecord(record) {
 async function updateRow(rowNumber, values) {
   const api = getSheets();
   await api.spreadsheets.values.update({
-    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':L' + rowNumber,
+    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':N' + rowNumber,
     valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
   });
 }
@@ -200,7 +200,7 @@ app.get('/api/admin/photo/:fileId', isAdmin, async (req, res) => {
   try {
     const drive = getDrive();
     const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media' }, { responseType: 'stream' });
-    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Type', result.headers['content-type'] || 'image/jpeg');
     result.data.pipe(res);
   } catch (err) { console.error(err); res.status(404).end(); }
 });
