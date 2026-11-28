@@ -32,8 +32,8 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'recoreds!A:R';
-const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent'];
+const range = 'recoreds!A:S';
+const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent','scholarTypes'];
 
 function sign(value) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('hex');
@@ -59,7 +59,7 @@ async function readRows() {
   const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
   const rows = result.data.values || [];
   if (rows.length && headers.some((h, i) => rows[0][i] !== h)) {
-    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'recoreds!A1:R1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'recoreds!A1:S1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
     rows[0] = headers;
   }
   return rows;
