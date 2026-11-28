@@ -104,7 +104,7 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
     let photoFileId = '';
     if (req.file) {
       const drive = getDrive();
-      const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id' });
+      const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id', supportsAllDrives: true });
       photoFileId = photo.data.id;
     }
     const record = {
@@ -179,7 +179,7 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     while (current.length < headers.length) current.push('');
     if (decision === 'APPROVED' && current[12]) {
       const drive = getDrive();
-      await drive.permissions.create({ fileId: current[12], requestBody: { role: 'reader', type: 'anyone' }, fields: 'id' });
+      await drive.permissions.create({ fileId: current[12], requestBody: { role: 'reader', type: 'anyone' }, fields: 'id', supportsAllDrives: true });
       current[13] = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(current[12]);
     }
     while (current.length < headers.length) current.push('');
@@ -203,7 +203,7 @@ app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) =>
     const result = await drive.files.create({
       requestBody: { name: safeName, mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private archive upload; uploaded via admin panel' },
       media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) },
-      fields: 'id,name,mimeType,size,createdTime,webViewLink'
+      fields: 'id,name,mimeType,size,createdTime,webViewLink', supportsAllDrives: true
     });
     res.status(201).json({ ok: true, file: { id: result.data.id, name: result.data.name, mimeType: result.data.mimeType, size: result.data.size, createdTime: result.data.createdTime } });
   } catch (err) { console.error(err); res.status(503).json({ error: 'Drive-এ ফাইল সংরক্ষণ করা যায়নি। Drive folder permission ও credentials পরীক্ষা করুন।' }); }
@@ -214,7 +214,7 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
     const result = await drive.files.list({
       q: "'" + process.env.GOOGLE_DRIVE_FOLDER_ID + "' in parents and trashed=false",
       pageSize: 50, orderBy: 'createdTime desc',
-      fields: 'files(id,name,mimeType,size,createdTime)'
+      fields: 'files(id,name,mimeType,size,createdTime)', includeItemsFromAllDrives: true, supportsAllDrives: true
     });
     res.json({ files: result.data.files || [] });
   } catch (err) { console.error(err); res.status(503).json({ error: 'Drive ফাইলের তালিকা পাওয়া যায়নি।' }); }
@@ -223,7 +223,7 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
 app.get('/api/admin/photo/:fileId', isAdmin, async (req, res) => {
   try {
     const drive = getDrive();
-    const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media' }, { responseType: 'stream' });
+    const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'stream' });
     res.setHeader('Content-Type', result.headers['content-type'] || 'image/jpeg');
     result.data.pipe(res);
   } catch (err) { console.error(err); res.status(404).end(); }
