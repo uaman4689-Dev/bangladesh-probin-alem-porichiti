@@ -32,8 +32,8 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'Records!A:N';
-const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl'];
+const range = 'Records!A:R';
+const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent'];
 
 function sign(value) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('hex');
@@ -59,7 +59,7 @@ async function readRows() {
   const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
   const rows = result.data.values || [];
   if (rows.length && headers.some((h, i) => rows[0][i] !== h)) {
-    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'Records!A1:N1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'Records!A1:R1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
     rows[0] = headers;
   }
   return rows;
@@ -71,14 +71,14 @@ async function appendRecord(record) {
     insertDataOption: 'INSERT_ROWS', requestBody: { values: [[
       record.id, record.status, record.name, record.division, record.district,
       record.upazila, record.institution, record.bio, record.submitterContact,
-      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || ''
+      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || '', record.institutionAddress || '', record.meetingAvailability || '', record.meetingContact || '', record.meetingContactPublicConsent || ''
     ]] }
   });
 }
 async function updateRow(rowNumber, values) {
   const api = getSheets();
   await api.spreadsheets.values.update({
-    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':N' + rowNumber,
+    spreadsheetId: spreadsheetId(), range: 'Records!A' + rowNumber + ':R' + rowNumber,
     valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
   });
 }
@@ -89,7 +89,7 @@ app.get('/api/scholars', async (req, res) => {
   try {
     const rows = await readRows();
     const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
-      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[13] || '' }));
+      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[13] || '', institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '' }));
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ scholars: records });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
@@ -113,6 +113,10 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
       district: String(body.district || '').trim().slice(0, 80),
       upazila: String(body.upazila || '').trim().slice(0, 80),
       institution: String(body.institution || '').trim().slice(0, 180),
+      institutionAddress: String(body.institutionAddress || '').trim().slice(0, 300),
+      meetingAvailability: ['YES','NO','ASK'].includes(body.meetingAvailability) ? body.meetingAvailability : 'ASK',
+      meetingContact: String(body.meetingContact || '').trim().slice(0, 40),
+      meetingContactPublicConsent: body.meetingContactPublicConsent === 'YES' ? 'YES' : 'NO',
       bio: String(body.bio || '').trim().slice(0, 5000),
       submitterContact: String(body.submitterContact || '').trim().slice(0, 180),
       createdAt: new Date().toISOString(), recordType: 'SCHOLAR', photoFileId
@@ -137,7 +141,7 @@ app.post('/api/admin/logout', (req, res) => {
 app.get('/api/admin/submissions', isAdmin, async (req, res) => {
   try {
     const rows = await readRows();
-    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
+    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO', bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
     res.json({ submissions });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তালিকা লোড করা যায়নি।' }); }
 });
@@ -168,7 +172,7 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
 function getDrive() {
   if (!process.env.GOOGLE_DRIVE_FOLDER_ID) throw new Error('Google Drive folder is not configured');
   const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '{}');
-  const auth = new google.auth.GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/drive.file'] });
+  const auth = new google.auth.GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/drive'] });
   return google.drive({ version: 'v3', auth });
 }
 app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) => {
