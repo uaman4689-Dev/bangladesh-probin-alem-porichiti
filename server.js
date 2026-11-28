@@ -71,7 +71,7 @@ async function appendRecord(record) {
     insertDataOption: 'INSERT_ROWS', requestBody: { values: [[
       record.id, record.status, record.name, record.division, record.district,
       record.upazila, record.institution, record.bio, record.submitterContact,
-      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || '', record.institutionAddress || '', record.meetingAvailability || '', record.meetingContact || '', record.meetingContactPublicConsent || ''
+      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || '', record.institutionAddress || '', record.meetingAvailability || '', record.meetingContact || '', record.meetingContactPublicConsent || '', record.scholarTypes || ''
     ]] }
   });
 }
