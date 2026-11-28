@@ -105,7 +105,7 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
     let photoUploadWarning = false;
     if (req.file) {
       try {
-        const drive = getDrive();
+        const drive = getDriveOAuth();
         const photo = await drive.files.create({ requestBody: { name: 'scholar-' + crypto.randomUUID() + path.extname(req.file.originalname).toLowerCase(), mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private scholar photo; pending admin approval' }, media: { mimeType: req.file.mimetype, body: require('stream').Readable.from(req.file.buffer) }, fields: 'id', supportsAllDrives: true });
         photoFileId = photo.data.id;
       } catch (photoErr) {
@@ -184,7 +184,7 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     current[10] = decision === 'APPROVED' ? new Date().toISOString() : '';
     while (current.length < headers.length) current.push('');
     if (decision === 'APPROVED' && current[12]) {
-      const drive = getDrive();
+      const drive = getDriveOAuth();
       await drive.permissions.create({ fileId: current[12], requestBody: { role: 'reader', type: 'anyone' }, fields: 'id', supportsAllDrives: true });
       current[13] = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(current[12]);
     }
@@ -195,16 +195,51 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
 });
 
 
-function getDrive() {
-  if (!process.env.GOOGLE_DRIVE_FOLDER_ID) throw new Error('Google Drive folder is not configured');
-  const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '{}');
-  const auth = new google.auth.GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/drive'] });
+function getDriveOAuth() {
+  for (const key of ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_OAUTH_REFRESH_TOKEN', 'GOOGLE_DRIVE_FOLDER_ID']) {
+    if (!process.env[key]) throw new Error('Google Drive OAuth configuration missing: ' + key);
+  }
+  const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || ('https://' + process.env.RENDER_EXTERNAL_HOSTNAME + '/api/admin/google/callback');
+  const auth = new google.auth.OAuth2(process.env.GOOGLE_OAUTH_CLIENT_ID, process.env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri);
+  auth.setCredentials({ refresh_token: process.env.GOOGLE_OAUTH_REFRESH_TOKEN });
   return google.drive({ version: 'v3', auth });
+}
+function oauthState() {
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 10 * 60 * 1000 })).toString('base64url');
+  return payload + '.' + sign('google:' + payload);
+}
+function validOauthState(value) {
+  const [payload, signature] = String(value || '').split('.');
+  const expected = payload ? sign('google:' + payload) : '';
+  if (!payload || !signature || signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return false;
+  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()).exp > Date.now(); } catch { return false; }
+}
+app.get('/api/admin/google/connect', isAdmin, (req, res) => {
+  try {
+    for (const key of ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET']) if (!process.env[key]) throw new Error(key + ' is not configured');
+    const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || ('https://' + process.env.RENDER_EXTERNAL_HOSTNAME + '/api/admin/google/callback');
+    const auth = new google.auth.OAuth2(process.env.GOOGLE_OAUTH_CLIENT_ID, process.env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri);
+    const url = auth.generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: ['https://www.googleapis.com/auth/drive'], state: oauthState() });
+    res.redirect(url);
+  } catch (err) { console.error('Google OAuth connect error:', err.message); res.status(503).send('Google OAuth credentials are not configured in Render yet.'); }
+});
+app.get('/api/admin/google/callback', async (req, res) => {
+  try {
+    if (!validOauthState(req.query.state)) return res.status(400).send('নিরাপত্তা যাচাই ব্যর্থ হয়েছে। Admin panel থেকে আবার Connect করুন।');
+    if (!req.query.code) return res.status(400).send('Google অনুমতি পাওয়া যায়নি। আবার চেষ্টা করুন।');
+    const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || ('https://' + process.env.RENDER_EXTERNAL_HOSTNAME + '/api/admin/google/callback');
+    const auth = new google.auth.OAuth2(process.env.GOOGLE_OAUTH_CLIENT_ID, process.env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri);
+    const { tokens } = await auth.getToken(String(req.query.code));
+    if (!tokens.refresh_token) return res.status(400).send('Google refresh token দেয়নি। Google Account থেকে app access revoke করে আবার Connect করুন।');
+    const token = String(tokens.refresh_token).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    res.setHeader('Cache-Control', 'no-store');
+    res.send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Drive connection</title><main style="font:16px system-ui;max-width:760px;margin:40px auto;padding:20px"><h2>Google Drive অনুমতি সফল হয়েছে</h2><p>নিচের Refresh Token কপি করে Render → Environment-এ <b>GOOGLE_OAUTH_REFRESH_TOKEN</b> নামে Secret হিসেবে যোগ করুন। এটি কাউকে দেবেন না, GitHub-এ রাখবেন না।</p><textarea id="t" style="width:100%;height:110px" readonly>' + token + '</textarea><p><button onclick="navigator.clipboard.writeText(document.getElementById(\'t\').value)">Copy token</button></p><p>তারপর Render-এ Save Changes দিন। Deploy/Restart হলে Drive upload চালু হবে।</p><a href="/admin.html">Admin Panel</a></main>');
+  } catch (err) { console.error('Google OAuth callback failed:', err.message); res.status(503).send('Google Drive সংযোগ সম্পন্ন হয়নি। Admin panel থেকে আবার চেষ্টা করুন।'); }
 }
 app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'PDF, JPG বা PNG ফাইল নির্বাচন করুন (সর্বোচ্চ ১২ MB)।' });
-    const drive = getDrive();
+    const drive = getDriveOAuth();
     const safeName = req.file.originalname.replace(/[\\/\\\\]/g, '_').slice(0, 150);
     const result = await drive.files.create({
       requestBody: { name: safeName, mimeType: req.file.mimetype, parents: [process.env.GOOGLE_DRIVE_FOLDER_ID], description: 'Private archive upload; uploaded via admin panel' },
@@ -216,7 +251,7 @@ app.post('/api/admin/files', isAdmin, upload.single('file'), async (req, res) =>
 });
 app.get('/api/admin/files', isAdmin, async (req, res) => {
   try {
-    const drive = getDrive();
+    const drive = getDriveOAuth();
     const result = await drive.files.list({
       q: "'" + process.env.GOOGLE_DRIVE_FOLDER_ID + "' in parents and trashed=false",
       pageSize: 50, orderBy: 'createdTime desc',
@@ -228,7 +263,7 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
 
 app.get('/api/admin/photo/:fileId', isAdmin, async (req, res) => {
   try {
-    const drive = getDrive();
+    const drive = getDriveOAuth();
     const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'stream' });
     res.setHeader('Content-Type', result.headers['content-type'] || 'image/jpeg');
     result.data.pipe(res);
