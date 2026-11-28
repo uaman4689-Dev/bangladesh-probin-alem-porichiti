@@ -78,7 +78,7 @@ async function appendRecord(record) {
 async function updateRow(rowNumber, values) {
   const api = getSheets();
   await api.spreadsheets.values.update({
-    spreadsheetId: spreadsheetId(), range: 'recoreds!A' + rowNumber + ':R' + rowNumber,
+    spreadsheetId: spreadsheetId(), range: 'recoreds!A' + rowNumber + ':S' + rowNumber,
     valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
   });
 }
@@ -89,7 +89,7 @@ app.get('/api/scholars', async (req, res) => {
   try {
     const rows = await readRows();
     const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
-      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[13] || '', institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '' }));
+      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[12] ? '/api/photo/' + encodeURIComponent(r[12]) : (r[13] || ''), institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '', scholarTypes:r[18] || '' }));
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ scholars: records });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
@@ -124,8 +124,8 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
       meetingContact: String(body.meetingContact || '').trim().slice(0, 40),
       meetingContactPublicConsent: body.meetingContactPublicConsent === 'YES' ? 'YES' : 'NO',
       bio: String(body.bio || '').trim().slice(0, 5000),
-      submitterContact: String(body.submitterContact || '').trim().slice(0, 180),
-      createdAt: new Date().toISOString(), recordType: 'SCHOLAR', photoFileId
+      submitterContact: [String(body.submitterContact || '').trim(), String(body.helperAddress || '').trim() ? 'সহযোগীর ঠিকানা: ' + String(body.helperAddress).trim().slice(0,300) : ''].filter(Boolean).join(' | ').slice(0, 480),
+      createdAt: new Date().toISOString(), recordType: 'SCHOLAR', scholarTypes: Array.isArray(body.scholarTypes) ? body.scholarTypes.filter(x => ['ইমাম','ওয়ায়েজ','উস্তাদ','লেখক','মুফতি','মুহাদ্দিস','মুফাসসির','খতিব','শিক্ষাবিদ','অন্যান্য'].includes(x)).join(', ') : String(body.scholarTypes || '').slice(0,200), photoFileId
     };
     await appendRecord(record);
     res.status(201).json({ ok: true, message: photoUploadWarning ? 'তথ্য জমা হয়েছে। তবে ছবিটি সংরক্ষণ হয়নি; পরে Admin ছবিটি যোগ করবেন।' : 'তথ্য জমা হয়েছে। যাচাই শেষে প্রকাশ করা হবে।', photoUploadWarning, id: record.id });
@@ -183,11 +183,7 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     current[1] = decision;
     current[10] = decision === 'APPROVED' ? new Date().toISOString() : '';
     while (current.length < headers.length) current.push('');
-    if (decision === 'APPROVED' && current[12]) {
-      const drive = getDriveOAuth();
-      await drive.permissions.create({ fileId: current[12], requestBody: { role: 'reader', type: 'anyone' }, fields: 'id', supportsAllDrives: true });
-      current[13] = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(current[12]);
-    }
+    if (decision === 'APPROVED' && current[12]) current[13] = '/api/photo/' + encodeURIComponent(current[12]);
     while (current.length < headers.length) current.push('');
     await updateRow(rowNumber, current.slice(0, headers.length));
     res.json({ ok: true, message: decision === 'APPROVED' ? 'পরিচিতি অনুমোদিত হয়েছে।' : 'তথ্যটি বাতিল করা হয়েছে।' });
@@ -259,6 +255,18 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
     });
     res.json({ files: result.data.files || [] });
   } catch (err) { console.error(err); res.status(503).json({ error: 'Drive ফাইলের তালিকা পাওয়া যায়নি।' }); }
+});
+
+app.get('/api/photo/:fileId', async (req, res) => {
+  try {
+    const drive = getDriveOAuth();
+    const meta = await drive.files.get({ fileId: req.params.fileId, fields: 'mimeType', supportsAllDrives: true });
+    if (!String(meta.data.mimeType || '').startsWith('image/')) return res.status(404).end();
+    const result = await drive.files.get({ fileId: req.params.fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'stream' });
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Type', meta.data.mimeType);
+    result.data.pipe(res);
+  } catch (err) { console.error('Public scholar photo error:', err.message); res.status(404).end(); }
 });
 
 app.get('/api/admin/photo/:fileId', isAdmin, async (req, res) => {
