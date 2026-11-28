@@ -10,7 +10,7 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 const COOKIE_NAME = 'alem_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 }, fileFilter: (req, file, cb) => cb(null, ['application/pdf','image/jpeg','image/png'].includes(file.mimetype)) });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 }, fileFilter: (req, file, cb) => cb(null, ['application/pdf','image/jpeg','image/png','image/webp'].includes(file.mimetype)) });
 const REQUIRED_ENV = ['GOOGLE_SERVICE_ACCOUNT_JSON', 'GOOGLE_SHEET_ID', 'ADMIN_PASSWORD', 'SESSION_SECRET'];
 
 app.disable('x-powered-by');
