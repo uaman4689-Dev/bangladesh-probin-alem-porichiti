@@ -32,8 +32,8 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'recoreds!A:S';
-const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent','scholarTypes'];
+const range = 'recoreds!A:U';
+const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent','scholarTypes','meetingContactName','meetingContactRole'];
 
 function sign(value) {
   return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('hex');
@@ -59,7 +59,7 @@ async function readRows() {
   const result = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range });
   const rows = result.data.values || [];
   if (rows.length && headers.some((h, i) => rows[0][i] !== h)) {
-    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'recoreds!A1:S1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'recoreds!A1:U1', valueInputOption: 'RAW', requestBody: { values: [headers] } });
     rows[0] = headers;
   }
   return rows;
@@ -71,14 +71,14 @@ async function appendRecord(record) {
     insertDataOption: 'INSERT_ROWS', requestBody: { values: [[
       record.id, record.status, record.name, record.division, record.district,
       record.upazila, record.institution, record.bio, record.submitterContact,
-      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || '', record.institutionAddress || '', record.meetingAvailability || '', record.meetingContact || '', record.meetingContactPublicConsent || '', record.scholarTypes || ''
+      record.createdAt, record.approvedAt || '', record.recordType || 'SCHOLAR', record.photoFileId || '', record.photoUrl || '', record.institutionAddress || '', record.meetingAvailability || '', record.meetingContact || '', record.meetingContactPublicConsent || '', record.scholarTypes || '', record.meetingContactName || '', record.meetingContactRole || ''
     ]] }
   });
 }
 async function updateRow(rowNumber, values) {
   const api = getSheets();
   await api.spreadsheets.values.update({
-    spreadsheetId: spreadsheetId(), range: 'recoreds!A' + rowNumber + ':S' + rowNumber,
+    spreadsheetId: spreadsheetId(), range: 'recoreds!A' + rowNumber + ':U' + rowNumber,
     valueInputOption: 'USER_ENTERED', requestBody: { values: [values] }
   });
 }
@@ -89,7 +89,7 @@ app.get('/api/scholars', async (req, res) => {
   try {
     const rows = await readRows();
     const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
-      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[12] ? '/api/photo/' + encodeURIComponent(r[12]) : (r[13] || ''), institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '', scholarTypes:r[18] || '' }));
+      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[12] ? '/api/photo/' + encodeURIComponent(r[12]) : (r[13] || ''), institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '', meetingContactName:(r[19] && r[17] === 'YES' && r[15] === 'YES') ? r[19] : '', meetingContactRole:(r[20] && r[17] === 'YES' && r[15] === 'YES') ? r[20] : '', scholarTypes:r[18] || '' }));
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ scholars: records });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
@@ -123,6 +123,8 @@ app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), 
       meetingAvailability: ['YES','NO','ASK'].includes(body.meetingAvailability) ? body.meetingAvailability : 'ASK',
       meetingContact: String(body.meetingContact || '').trim().slice(0, 40),
       meetingContactPublicConsent: body.meetingContactPublicConsent === 'YES' ? 'YES' : 'NO',
+      meetingContactName: String(body.meetingContactName || '').trim().slice(0, 120),
+      meetingContactRole: String(body.meetingContactRole || '').trim().slice(0, 120),
       bio: String(body.bio || '').trim().slice(0, 5000),
       submitterContact: [String(body.submitterContact || '').trim(), String(body.helperAddress || '').trim() ? 'সহযোগীর ঠিকানা: ' + String(body.helperAddress).trim().slice(0,300) : ''].filter(Boolean).join(' | ').slice(0, 480),
       createdAt: new Date().toISOString(), recordType: 'SCHOLAR', scholarTypes: Array.isArray(body.scholarTypes) ? body.scholarTypes.filter(x => ['ইমাম','ওয়ায়েজ','উস্তাদ','লেখক','মুফতি','মুহাদ্দিস','মুফাসসির','খতিব','শিক্ষাবিদ','অন্যান্য'].includes(x)).join(', ') : String(body.scholarTypes || '').slice(0,200), photoFileId
@@ -167,10 +169,65 @@ app.post('/api/admin/logout', (req, res) => {
 app.get('/api/admin/submissions', isAdmin, async (req, res) => {
   try {
     const rows = await readRows();
-    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO', bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
+    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO', meetingContactName:r[19] || '', meetingContactRole:r[20] || '', bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
     res.json({ submissions });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তালিকা লোড করা যায়নি।' }); }
 });
+
+app.get('/api/admin/scholars', isAdmin, async (req, res) => {
+  try {
+    const rows = await readRows();
+    const scholars = rows.slice(1).map((r, i) => ({
+      rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4],
+      upazila:r[5], institution:r[6], bio:r[7], createdAt:r[9],
+      institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK',
+      meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO',
+      scholarTypes:r[18] || '', meetingContactName:r[19] || '', meetingContactRole:r[20] || ''
+    })).filter(r => r.status === 'APPROVED' && r.id && (r.status === 'APPROVED') && r.name);
+    res.json({ scholars });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'প্রকাশিত পরিচিতি লোড করা যায়নি।' }); }
+});
+app.put('/api/admin/scholars/:id', isAdmin, async (req, res) => {
+  try {
+    const rows = await readRows();
+    const index = rows.findIndex((r, i) => i > 0 && r[0] === req.params.id && r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR');
+    if (index < 1) return res.status(404).json({ error: 'প্রকাশিত আলেমের তথ্য পাওয়া যায়নি।' });
+    const current = rows[index];
+    while (current.length < headers.length) current.push('');
+    const b = req.body || {};
+    const fields = [
+      ['name',2,120],['division',3,80],['district',4,80],['upazila',5,80],
+      ['institution',6,180],['bio',7,5000],['institutionAddress',14,300],
+      ['meetingAvailability',15,3],['meetingContact',16,40],
+      ['meetingContactPublicConsent',17,3],['scholarTypes',18,200],
+      ['meetingContactName',19,120],['meetingContactRole',20,120]
+    ];
+    for (const [key,col,max] of fields) {
+      if (Object.prototype.hasOwnProperty.call(b,key)) {
+        let value = String(b[key] ?? '').trim().slice(0,max);
+        if (key === 'meetingAvailability' && !['YES','NO','ASK'].includes(value)) value = 'ASK';
+        if (key === 'meetingContactPublicConsent' && !['YES','NO'].includes(value)) value = 'NO';
+        current[col] = value;
+      }
+    }
+    if (!current[2]) return res.status(400).json({ error: 'আলেমের নাম ফাঁকা রাখা যাবে না।' });
+    await updateRow(index + 1, current.slice(0, headers.length));
+    res.json({ ok:true, message:'আলেমের তথ্য আপডেট হয়েছে।' });
+  } catch (err) { console.error(err); res.status(503).json({ error:'তথ্য আপডেট করা যায়নি।' }); }
+});
+app.delete('/api/admin/scholars/:id', isAdmin, async (req, res) => {
+  try {
+    const rows = await readRows();
+    const index = rows.findIndex((r, i) => i > 0 && r[0] === req.params.id && r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR');
+    if (index < 1) return res.status(404).json({ error:'প্রকাশিত আলেমের তথ্য পাওয়া যায়নি।' });
+    const current = rows[index];
+    while (current.length < headers.length) current.push('');
+    current[1] = 'DELETED';
+    await updateRow(index + 1, current.slice(0, headers.length));
+    res.json({ ok:true, message:'পরিচিতিটি প্রকাশনা থেকে সরানো হয়েছে।' });
+  } catch (err) { console.error(err); res.status(503).json({ error:'পরিচিতি মুছে ফেলা যায়নি।' }); }
+});
+
 app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res) => {
   try {
     const rowNumber = Number(req.params.rowNumber);
