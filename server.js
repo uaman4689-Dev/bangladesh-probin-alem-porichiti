@@ -32,7 +32,7 @@ function getSheets() {
   return sheetsClient;
 }
 const spreadsheetId = () => process.env.GOOGLE_SHEET_ID;
-const range = 'Records!A:R';
+const range = 'Records!A1:R';
 const headers = ['id','status','name','division','district','upazila','institution','bio','submitterContact','createdAt','approvedAt','recordType','photoFileId','photoUrl','institutionAddress','meetingAvailability','meetingContact','meetingContactPublicConsent'];
 
 function sign(value) {
