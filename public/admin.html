@@ -1,9 +1,43 @@
 <!doctype html>
 <html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12382f"><title>অ্যাডমিন | প্রবীণ আলেম পরিচিতি</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet"><style>
-:root{--g:#12382f;--gold:#c9a96a;--cream:#f7f5ef;--ink:#24332c;--muted:#718078;--line:#e8e5dc}*{box-sizing:border-box}body{margin:0;background:var(--cream);font-family:'Hind Siliguri',sans-serif;color:var(--ink)}button,input{font:inherit}.wrap{max-width:980px;width:calc(100% - 32px);margin:40px auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.brand{color:var(--g);font-family:'Noto Serif Bengali',serif;font-size:23px}.sub{color:var(--muted);font-size:13px}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 15px 45px #183b2e0c}.login{max-width:420px;margin:12vh auto}.h{font-family:'Noto Serif Bengali',serif;color:var(--g);font-size:25px;margin:0 0 8px}.field{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;margin:12px 0}.btn{border:0;background:var(--g);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600}.btn.gold{background:var(--gold);color:#24332c}.btn.red{background:#f8e9e6;color:#9b382d}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.list{display:grid;gap:14px;margin-top:18px}.item{border:1px solid var(--line);border-radius:14px;padding:18px}.item h3{margin:0;color:var(--g);font-size:20px}.meta{font-size:13px;color:var(--muted);margin:6px 0 12px}.bio{white-space:pre-wrap;line-height:1.75;font-size:14px}.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.notice{background:#f6f2e8;padding:12px;border-radius:10px;color:#776641;font-size:13px;margin-top:14px}.hidden{display:none!important}.empty{padding:28px;text-align:center;color:var(--muted)}@media(max-width:600px){.wrap{margin:20px auto}.panel{padding:17px}.top{align-items:flex-start;flex-direction:column;gap:10px}}
+:root{--g:#12382f;--gold:#c9a96a;--cream:#f7f5ef;--ink:#24332c;--muted:#718078;--line:#e8e5dc}*{box-sizing:border-box}body{margin:0;background:var(--cream);font-family:'Hind Siliguri',sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}.wrap{max-width:980px;width:calc(100% - 32px);margin:40px auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.brand{color:var(--g);font-family:'Noto Serif Bengali',serif;font-size:23px}.sub{color:var(--muted);font-size:13px}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 15px 45px #183b2e0c}.login{max-width:420px;margin:12vh auto}.h{font-family:'Noto Serif Bengali',serif;color:var(--g);font-size:25px;margin:0 0 8px}.field{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;margin:12px 0}.btn{border:0;background:var(--g);color:#fff;padding:11px 18px;border-radius:10px;font-weight:600}.btn.gold{background:var(--gold);color:#24332c}.btn.red{background:#f8e9e6;color:#9b382d}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.list{display:grid;gap:14px;margin-top:18px}.item{border:1px solid var(--line);border-radius:14px;padding:18px}.item h3{margin:0;color:var(--g);font-size:20px}.meta{font-size:13px;color:var(--muted);margin:6px 0 12px}.bio{white-space:pre-wrap;line-height:1.75;font-size:14px}.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.notice{background:#f6f2e8;padding:12px;border-radius:10px;color:#776641;font-size:13px;margin-top:14px}.hidden{display:none!important}
+.edit-backdrop{position:fixed;inset:0;z-index:999;background:#10251fbb;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+.edit-dialog{width:min(900px,100%);background:#fff;border-radius:18px;padding:24px;box-shadow:0 25px 90px #0005;margin:auto}
+.edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.edit-field{margin:10px 0}
+.edit-field label{display:block;font-weight:600;font-size:14px;margin-bottom:5px;color:var(--g)}
+.edit-field input,.edit-field select,.edit-field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:var(--ink)}
+.edit-field textarea{min-height:120px;resize:vertical}
+.edit-field.full{grid-column:1/-1}
+.edit-check{display:flex;align-items:center;gap:10px;padding:12px 0}
+.edit-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px;position:sticky;bottom:0;background:#fff;padding:14px 0 0}
+@media(max-width:600px){.edit-backdrop{padding:8px}.edit-dialog{padding:16px}.edit-grid{grid-template-columns:1fr}.edit-field.full{grid-column:auto}}.empty{padding:28px;text-align:center;color:var(--muted)}@media(max-width:600px){.wrap{margin:20px auto}.panel{padding:17px}.top{align-items:flex-start;flex-direction:column;gap:10px}}
 </style></head><body><main class="wrap"><div class="top"><div><div class="brand">প্রবীণ আলেম পরিচিতি</div><div class="sub">PRIVATE ADMINISTRATION · তথ্য যাচাই ও প্রকাশ</div></div><a href="/" style="color:var(--g)">← ওয়েবসাইট দেখুন</a></div>
 <section id="login" class="panel login"><h1 class="h">অ্যাডমিন লগইন</h1><p class="sub">শুধু অনুমোদিত পরিচালকের জন্য।</p><form id="loginForm"><input id="password" class="field" type="password" autocomplete="current-password" placeholder="অ্যাডমিন পাসওয়ার্ড" required><button class="btn" style="width:100%">লগইন করুন</button></form><div id="loginError" class="notice hidden"></div></section>
 <section id="dashboard" class="hidden"><div class="panel"><div class="row"><div><h1 class="h">জমা দেওয়া পরিচিতি</h1><div class="sub">যাচাই করুন; অনুমোদনের পরই পাবলিক সাইটে দেখা যাবে।</div></div><div class="actions"><button class="btn gold" onclick="load()">রিফ্রেশ</button><button class="btn red" onclick="logout()">লগআউট</button></div></div><div class="notice">জমাদানকারীর যোগাযোগের তথ্য শুধু এই ব্যক্তিগত প্যানেলে দেখা যায়। প্রকাশের আগে পরিচিতির তথ্য ও প্রকাশের অনুমতি যাচাই করুন।</div><div id="items" class="list"><div class="empty">লোড হচ্ছে…</div></div><div style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px"><div class="row"><div><h2 class="h" style="font-size:21px">প্রকাশিত আলেমদের তথ্য</h2><p class="sub">এখান থেকে লাইভ পরিচিতি সম্পাদনা বা ওয়েবসাইট থেকে সরাতে পারবেন।</p></div><button class="btn gold" onclick="loadScholars()">রিফ্রেশ</button></div><div id="scholarItems" class="list"><div class="empty">লোড হচ্ছে…</div></div></div><div style="margin-top:22px;border-top:1px solid var(--line);padding-top:20px"><h2 class="h" style="font-size:21px">Google Drive সংযোগ</h2><p class="sub">প্রথমবার Google Account অনুমতি দিতে নিচের বাটনে চাপ দিন। OAuth Client ID ও Secret Render-এ সেট না থাকলে সংযোগ শুরু হবে না।</p><a class="btn gold" href="/api/admin/google/connect" style="display:inline-block;text-decoration:none;margin:8px 0 18px">Google Drive Connect</a><h2 class="h" style="font-size:21px">ব্যক্তিগত ফাইল সংরক্ষণ</h2><p class="sub">PDF, JPG, PNG · সর্বোচ্চ ১২ MB · শুধু অ্যাডমিন আপলোড করতে পারবেন</p><form id="fileForm" class="actions"><input id="privateFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required><button class="btn gold">Drive-এ আপলোড</button></form><div id="fileMessage" class="sub"></div><div id="driveFiles" class="list"><div class="empty">ফাইলের তালিকা লোড হচ্ছে…</div></div></div></div></section></main>
+<div id="editModal" class="edit-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+ <section class="edit-dialog">
+  <div class="row"><div><h2 id="editTitle" class="h">আলেমের সম্পূর্ণ তথ্য সম্পাদনা</h2><p class="sub">সব তথ্য একসাথে পরিবর্তন করে একবারে সংরক্ষণ করুন।</p></div><button type="button" class="btn red" onclick="closeEdit()">বন্ধ</button></div>
+  <form id="scholarEditForm">
+   <div class="edit-grid">
+    <div class="edit-field"><label for="edName">আলেমের নাম *</label><input id="edName" required maxlength="120"></div>
+    <div class="edit-field"><label for="edTypes">পরিচয়ের ধরন</label><input id="edTypes" maxlength="200" placeholder="যেমন: মুহাদ্দিস, মুফতি"></div>
+    <div class="edit-field"><label for="edDivision">বিভাগ</label><input id="edDivision" maxlength="80"></div>
+    <div class="edit-field"><label for="edDistrict">জেলা</label><input id="edDistrict" maxlength="80"></div>
+    <div class="edit-field"><label for="edUpazila">উপজেলা</label><input id="edUpazila" maxlength="80"></div>
+    <div class="edit-field"><label for="edInstitution">প্রতিষ্ঠান / মাদরাসা</label><input id="edInstitution" maxlength="180"></div>
+    <div class="edit-field full"><label for="edInstitutionAddress">প্রতিষ্ঠানের ঠিকানা</label><input id="edInstitutionAddress" maxlength="300"></div>
+    <div class="edit-field full"><label for="edBio">পরিচিতি ও অবদান</label><textarea id="edBio" maxlength="5000"></textarea></div>
+    <div class="edit-field"><label for="edMeetingAvailability">সাক্ষাতের ব্যবস্থা</label><select id="edMeetingAvailability"><option value="ASK">আগে যোগাযোগ করে নিশ্চিত হতে হবে</option><option value="YES">সহযোগী আছেন</option><option value="NO">সাক্ষাতের ব্যবস্থা নেই</option></select></div>
+    <div class="edit-field"><label for="edMeetingName">সাক্ষাৎ সহায়কের নাম</label><input id="edMeetingName" maxlength="120"></div>
+    <div class="edit-field"><label for="edMeetingRole">সহায়কের পরিচয় / পদবি</label><input id="edMeetingRole" maxlength="120"></div>
+    <div class="edit-field"><label for="edMeetingPhone">সহায়কের মোবাইল নম্বর</label><input id="edMeetingPhone" maxlength="40" inputmode="tel"></div>
+    <div class="edit-field full"><label class="edit-check"><input id="edMeetingConsent" type="checkbox"> সহায়কের নাম, পরিচয় ও নম্বর ওয়েবসাইটে প্রকাশের সম্মতি আছে</label></div>
+   </div>
+   <div class="edit-actions"><button type="button" class="btn red" onclick="closeEdit()">বাতিল</button><button id="saveScholarBtn" class="btn gold" type="submit">সব পরিবর্তন সংরক্ষণ</button></div>
+  </form>
+ </section>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 async function request(url,opts={}){const r=await fetch(url,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'অনুরোধ সম্পন্ন হয়নি');return d}
@@ -23,28 +57,29 @@ async function loadScholars(){
   box.innerHTML=d.scholars.map(v=>'<article class="item"><div class="row"><h3>'+esc(v.name)+'</h3><span class="sub">LIVE · APPROVED</span></div><div class="meta">'+esc([v.upazila,v.district,v.division].filter(Boolean).join(' · '))+'</div>'+(v.institution?'<p><b>প্রতিষ্ঠান:</b> '+esc(v.institution)+'</p>':'')+(v.meetingContactName||v.meetingContactRole||v.meetingContact?'<p><b>সাক্ষাৎ সহায়ক:</b> '+esc([v.meetingContactName,v.meetingContactRole,v.meetingContact].filter(Boolean).join(' · '))+'</p>':'')+'<div class="actions"><button class="btn gold" onclick="editScholar('+JSON.stringify(v.id).replace(/"/g,'&quot;')+')">Edit / সম্পাদনা</button><button class="btn red" onclick="deleteScholar('+JSON.stringify(v.id).replace(/"/g,'&quot;')+')">Delete / মুছুন</button></div></article>').join('');
  }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
 }
+let editingScholarId=null;
+function openEdit(){
+ const m=$('editModal');m.classList.remove('hidden');document.body.style.overflow='hidden';
+}
+function closeEdit(){ $('editModal').classList.add('hidden');document.body.style.overflow='';editingScholarId=null; }
 async function editScholar(id){
  try{
-  const d=await request('/api/admin/scholars'); const v=d.scholars.find(x=>x.id===id); if(!v)throw new Error('তথ্য পাওয়া যায়নি');
-  const ask=(label,value)=>{const x=prompt(label,value||'');return x===null?null:x.trim()};
-  const name=ask('আলেমের নাম',v.name); if(name===null)return;
-  const division=ask('বিভাগ',v.division); if(division===null)return;
-  const district=ask('জেলা',v.district); if(district===null)return;
-  const upazila=ask('উপজেলা',v.upazila); if(upazila===null)return;
-  const institution=ask('প্রতিষ্ঠান / মাদরাসা',v.institution); if(institution===null)return;
-  const bio=ask('পরিচিতি ও অবদান',v.bio); if(bio===null)return;
-  const institutionAddress=ask('প্রতিষ্ঠানের ঠিকানা',v.institutionAddress); if(institutionAddress===null)return;
-  const meetingAvailability=ask('সাক্ষাৎ: YES / NO / ASK',v.meetingAvailability||'ASK'); if(meetingAvailability===null)return;
-  const meetingContactName=ask('সাক্ষাৎ সহায়কের নাম',v.meetingContactName); if(meetingContactName===null)return;
-  const meetingContactRole=ask('সহায়কের পরিচয় / পদবি',v.meetingContactRole); if(meetingContactRole===null)return;
-  const meetingContact=ask('সহায়কের মোবাইল নম্বর',v.meetingContact); if(meetingContact===null)return;
-  const meetingContactPublicConsent=confirm('সহায়কের নাম/পরিচয়/নম্বর ওয়েবসাইটে প্রকাশের সম্মতি আছে?')?'YES':'NO';
-  const scholarTypes=ask('আলেমের পরিচয়ের ধরন',v.scholarTypes); if(scholarTypes===null)return;
-  const payload={name,division,district,upazila,institution,bio,institutionAddress,meetingAvailability,meetingContactName,meetingContactRole,meetingContact,meetingContactPublicConsent,scholarTypes};
-  const result=await request('/api/admin/scholars/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(payload)});
-  alert(result.message); loadScholars();
+  const d=await request('/api/admin/scholars');const v=d.scholars.find(x=>x.id===id);if(!v)throw new Error('তথ্য পাওয়া যায়নি');
+  editingScholarId=id;
+  const values={edName:v.name,edTypes:v.scholarTypes,edDivision:v.division,edDistrict:v.district,edUpazila:v.upazila,edInstitution:v.institution,edInstitutionAddress:v.institutionAddress,edBio:v.bio,edMeetingAvailability:v.meetingAvailability||'ASK',edMeetingName:v.meetingContactName,edMeetingRole:v.meetingContactRole,edMeetingPhone:v.meetingContact};
+  Object.entries(values).forEach(([key,value])=>$(key).value=value||'');
+  $('edMeetingConsent').checked=v.meetingContactPublicConsent==='YES';
+  openEdit();
  }catch(e){alert(e.message)}
 }
+$('scholarEditForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!editingScholarId)return;
+ const btn=$('saveScholarBtn');btn.disabled=true;btn.textContent='সংরক্ষণ হচ্ছে…';
+ const payload={name:$('edName').value.trim(),scholarTypes:$('edTypes').value.trim(),division:$('edDivision').value.trim(),district:$('edDistrict').value.trim(),upazila:$('edUpazila').value.trim(),institution:$('edInstitution').value.trim(),institutionAddress:$('edInstitutionAddress').value.trim(),bio:$('edBio').value.trim(),meetingAvailability:$('edMeetingAvailability').value,meetingContactName:$('edMeetingName').value.trim(),meetingContactRole:$('edMeetingRole').value.trim(),meetingContact:$('edMeetingPhone').value.trim(),meetingContactPublicConsent:$('edMeetingConsent').checked?'YES':'NO'};
+ try{const d=await request('/api/admin/scholars/'+encodeURIComponent(editingScholarId),{method:'PUT',body:JSON.stringify(payload)});closeEdit();alert(d.message);loadScholars();}
+ catch(err){alert(err.message);}
+ finally{btn.disabled=false;btn.textContent='সব পরিবর্তন সংরক্ষণ';}
+});
 async function deleteScholar(id){
  if(!confirm('এই আলেমের পরিচিতি ওয়েবসাইট থেকে সরাতে চান? এটি সঙ্গে সঙ্গে আর পাবলিক সাইটে দেখা যাবে না।'))return;
  if(!confirm('শেষবার নিশ্চিত করুন: পরিচিতিটি সরানো হবে।'))return;
