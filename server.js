@@ -83,6 +83,125 @@ async function updateRow(rowNumber, values) {
   });
 }
 
+
+// Member accounts use a separate worksheet and cookie from the administrator.
+const MEMBER_COOKIE = 'alem_member';
+const MEMBER_TTL = 7 * 24 * 60 * 60 * 1000;
+const memberHeaders = ['id','status','name','phone','passwordHash','createdAt','approvedAt','bookmarks'];
+async function ensureMemberSheet() {
+  const api = getSheets();
+  const meta = await api.spreadsheets.get({ spreadsheetId: spreadsheetId(), fields: 'sheets.properties.title' });
+  const exists = (meta.data.sheets || []).some(x => x.properties?.title === 'members');
+  if (!exists) {
+    await api.spreadsheets.batchUpdate({ spreadsheetId: spreadsheetId(), requestBody: { requests: [{ addSheet: { properties: { title: 'members' } } }] } });
+    await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'members!A1:H1', valueInputOption: 'RAW', requestBody: { values: [memberHeaders] } });
+  } else {
+    const head = await api.spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range: 'members!A1:H1' });
+    if (!head.data.values?.length) await api.spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'members!A1:H1', valueInputOption: 'RAW', requestBody: { values: [memberHeaders] } });
+  }
+}
+async function readMembers() {
+  await ensureMemberSheet();
+  const result = await getSheets().spreadsheets.values.get({ spreadsheetId: spreadsheetId(), range: 'members!A:H' });
+  return result.data.values || [];
+}
+async function appendMember(row) {
+  await ensureMemberSheet();
+  await getSheets().spreadsheets.values.append({ spreadsheetId: spreadsheetId(), range: 'members!A:H', valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: [row] } });
+}
+async function updateMember(rowNumber, row) {
+  await getSheets().spreadsheets.values.update({ spreadsheetId: spreadsheetId(), range: 'members!A'+rowNumber+':H'+rowNumber, valueInputOption: 'RAW', requestBody: { values: [row] } });
+}
+function memberToken(id) {
+  const payload = Buffer.from(JSON.stringify({ id, exp: Date.now() + MEMBER_TTL })).toString('base64url');
+  return payload + '.' + sign('member:' + payload);
+}
+function getCookie(req, name) {
+  return (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length + 1) || '';
+}
+function isMember(req, res, next) {
+  const token = getCookie(req, MEMBER_COOKIE);
+  if (!token) return res.status(401).json({ error: 'সদস্য হিসেবে লগইন করুন।' });
+  const [payload, signature] = token.split('.');
+  const expected = payload ? sign('member:' + payload) : '';
+  if (!payload || !signature || signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return res.status(401).json({ error: 'সদস্য সেশন সঠিক নয়।' });
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (!data.id || data.exp < Date.now()) return res.status(401).json({ error: 'সদস্য সেশনের মেয়াদ শেষ। আবার লগইন করুন।' });
+    req.memberId = data.id;
+    next();
+  } catch { return res.status(401).json({ error: 'সদস্য সেশন সঠিক নয়।' }); }
+}
+async function currentMember(req) {
+  const rows = await readMembers();
+  const index = rows.findIndex((r,i) => i > 0 && r[0] === req.memberId);
+  if (index < 1) return null;
+  return { rowNumber:index+1, row:rows[index] };
+}
+function normalizePhone(value) {
+  let p = String(value || '').replace(/[\\s().-]/g, '');
+  if (p.startsWith('+88')) p = p.slice(3);
+  else if (p.startsWith('0088')) p = p.slice(4);
+  return p;
+}
+app.post('/api/member/register', rateLimit({ windowMs: 60*60*1000, limit: 5 }), async (req,res) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0,100);
+    const phone = normalizePhone(req.body?.phone);
+    const password = String(req.body?.password || '');
+    if (!name || !/^01[3-9]\\d{8}$/.test(phone)) return res.status(400).json({error:'সঠিক নাম ও বাংলাদেশের ১১ সংখ্যার মোবাইল নম্বর দিন।'});
+    if (password.length < 8 || password.length > 128) return res.status(400).json({error:'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।'});
+    const rows = await readMembers();
+    if (rows.slice(1).some(r => normalizePhone(r[3]) === phone)) return res.status(409).json({error:'এই মোবাইল নম্বর দিয়ে ইতিমধ্যে অ্যাকাউন্ট খোলা হয়েছে।'});
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    const id = crypto.randomUUID();
+    await appendMember([id,'PENDING',name,phone,salt+':'+hash,new Date().toISOString(),'','[]']);
+    res.status(201).json({ok:true,message:'নিবন্ধন জমা হয়েছে। অ্যাডমিন অনুমোদন করলে লগইন করতে পারবেন।'});
+  } catch(err) { console.error('Member register:',err); res.status(503).json({error:'নিবন্ধন করা যাচ্ছে না। পরে আবার চেষ্টা করুন।'}); }
+});
+app.post('/api/member/login', rateLimit({windowMs:15*60*1000,limit:8}), async (req,res) => {
+  try {
+    const phone=normalizePhone(req.body?.phone), password=String(req.body?.password || '');
+    const rows=await readMembers();
+    const index=rows.findIndex((r,i)=>i>0 && normalizePhone(r[3])===phone);
+    if(index<1) return res.status(401).json({error:'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।'});
+    const row=rows[index], parts=String(row[4]||'').split(':');
+    if(parts.length!==2) return res.status(401).json({error:'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।'});
+    const actual=crypto.scryptSync(password,parts[0],64);
+    const expected=Buffer.from(parts[1],'hex');
+    if(actual.length!==expected.length || !crypto.timingSafeEqual(actual,expected)) return res.status(401).json({error:'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।'});
+    if(row[1]!=='APPROVED') return res.status(403).json({error:row[1]==='REJECTED'?'আপনার নিবন্ধন অনুমোদিত হয়নি। Admin-এর সঙ্গে যোগাযোগ করুন।':'আপনার অ্যাকাউন্ট এখনো অ্যাডমিন অনুমোদনের অপেক্ষায় আছে।'});
+    res.setHeader('Set-Cookie',MEMBER_COOKIE+'='+memberToken(row[0])+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800');
+    res.json({ok:true});
+  } catch(err) { console.error('Member login:',err); res.status(503).json({error:'লগইন করা যাচ্ছে না। পরে চেষ্টা করুন।'}); }
+});
+app.post('/api/member/logout',(req,res)=>{res.setHeader('Set-Cookie',MEMBER_COOKIE+'=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');res.json({ok:true});});
+app.get('/api/member/me',isMember,async(req,res)=>{
+  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});res.set('Cache-Control','no-store');res.json({member:{id:m.row[0],name:m.row[2],phone:m.row[3],createdAt:m.row[5],bookmarks:JSON.parse(m.row[7]||'[]')}});}
+  catch(err){console.error(err);res.status(503).json({error:'সদস্য তথ্য লোড করা যায়নি।'});}
+});
+app.put('/api/member/profile',isMember,async(req,res)=>{
+  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});const name=String(req.body?.name||'').trim().slice(0,100);if(!name)return res.status(400).json({error:'নাম ফাঁকা রাখা যাবে না।'});m.row[2]=name;await updateMember(m.rowNumber,m.row.slice(0,8));res.json({ok:true,message:'প্রোফাইল আপডেট হয়েছে।'});}
+  catch(err){console.error(err);res.status(503).json({error:'প্রোফাইল আপডেট করা যায়নি।'});}
+});
+app.put('/api/member/bookmarks',isMember,async(req,res)=>{
+  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});const ids=Array.isArray(req.body?.ids)?[...new Set(req.body.ids.map(x=>String(x).slice(0,80))].slice(0,200):[];const rows=await readRows();const live=new Set(rows.slice(1).filter(r=>r[1]==='APPROVED'&&(r[11]||'SCHOLAR')==='SCHOLAR').map(r=>r[0]));const valid=ids.filter(id=>live.has(id));m.row[7]=JSON.stringify(valid);await updateMember(m.rowNumber,m.row.slice(0,8));res.json({ok:true,bookmarks:valid});}
+  catch(err){console.error(err);res.status(503).json({error:'সংরক্ষিত আলেম আপডেট করা যায়নি।'});}
+});
+app.get('/api/member/activity',isMember,async(req,res)=>{
+  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});const rows=await readRows();const phone=normalizePhone(m.row[3]);const submissions=rows.slice(1).filter(r=>(r[11]||'SCHOLAR')==='SCHOLAR'&&normalizePhone(String(r[8]||'').split('|')[0])===phone).map(r=>({id:r[0],name:r[2],status:r[1],createdAt:r[9]}));const meetings=rows.slice(1).filter(r=>r[11]==='MEETING_REQUEST'&&normalizePhone(r[8])===phone).map(r=>({id:r[0],scholarName:r[2],status:r[1],createdAt:r[9]}));res.set('Cache-Control','no-store');res.json({submissions,meetings});}
+  catch(err){console.error(err);res.status(503).json({error:'সদস্য কার্যক্রম লোড করা যায়নি।'});}
+});
+app.get('/api/admin/members',isAdmin,async(req,res)=>{
+  try{const rows=await readMembers();const members=rows.slice(1).map((r,i)=>({rowNumber:i+2,id:r[0],status:r[1],name:r[2],phone:r[3],createdAt:r[5]})).filter(m=>m.id);res.json({members});}
+  catch(err){console.error(err);res.status(503).json({error:'সদস্য তালিকা লোড করা যায়নি।'});}
+});
+app.post('/api/admin/members/:rowNumber/status',isAdmin,async(req,res)=>{
+  try{const n=Number(req.params.rowNumber),status=req.body?.status;if(!Number.isInteger(n)||n<2||!['APPROVED','REJECTED','SUSPENDED'].includes(status))return res.status(400).json({error:'সদস্যের অবস্থা সঠিক নয়।'});const rows=await readMembers(),row=rows[n-1];if(!row||!row[0])return res.status(404).json({error:'সদস্য পাওয়া যায়নি।'});while(row.length<8)row.push('');row[1]=status;if(status==='APPROVED'&&!row[6])row[6]=new Date().toISOString();await updateMember(n,row.slice(0,8));res.json({ok:true,message:status==='APPROVED'?'সদস্য অ্যাকাউন্ট অনুমোদিত হয়েছে।':status==='SUSPENDED'?'সদস্য অ্যাকাউন্ট স্থগিত করা হয়েছে।':'নিবন্ধন বাতিল করা হয়েছে।'});}
+  catch(err){console.error(err);res.status(503).json({error:'সদস্যের অবস্থা পরিবর্তন করা যায়নি।'});}
+});
+
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive', sheetsConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_SHEET_ID), driveConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON && process.env.GOOGLE_DRIVE_FOLDER_ID) }));
 
 app.get('/api/scholars', async (req, res) => {
