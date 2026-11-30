@@ -90,11 +90,25 @@ app.get('/api/health', (req, res) => res.json({ ok: true, service: 'alem-archive
 app.get('/api/scholars', async (req, res) => {
   try {
     const rows = await readRows();
+    const visitCounts = new Map();
+    rows.slice(1).filter(r => r[11] === 'SCHOLAR_VISIT').forEach(r => visitCounts.set(r[0], (visitCounts.get(r[0]) || 0) + 1));
     const records = rows.slice(1).filter(r => r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR')
-      .map(r => ({ id:r[0], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[12] ? '/api/photo/' + encodeURIComponent(r[12]) : (r[13] || ''), institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '', meetingContactName:(r[19] && r[17] === 'YES' && r[15] === 'YES') ? r[19] : '', meetingContactRole:(r[20] && r[17] === 'YES' && r[15] === 'YES') ? r[20] : '', scholarTypes:r[18] || '' }));
+      .map(r => ({ id:r[0], visitorCount:visitCounts.get(r[0]) || 0, name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], bio:r[7], approvedAt:r[10], photoUrl:r[12] ? '/api/photo/' + encodeURIComponent(r[12]) : (r[13] || ''), institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:(r[16] && r[17] === 'YES' && r[15] === 'YES') ? r[16] : '', meetingContactName:(r[19] && r[17] === 'YES' && r[15] === 'YES') ? r[19] : '', meetingContactRole:(r[20] && r[17] === 'YES' && r[15] === 'YES') ? r[20] : '', scholarTypes:r[18] || '' }));
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ scholars: records });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তথ্যভান্ডার এখন পাওয়া যাচ্ছে না।' }); }
+});
+
+app.post('/api/scholars/:id/visit', rateLimit({ windowMs: 60 * 1000, limit: 30 }), async (req, res) => {
+  try {
+    const rows = await readRows();
+    const scholar = rows.slice(1).find(r => r[0] === req.params.id && r[1] === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR');
+    if (!scholar) return res.status(404).json({ error: 'আলেমের পরিচিতি পাওয়া যায়নি।' });
+    await appendRecord({ id: scholar[0], name: scholar[2], status: '', recordType: 'SCHOLAR_VISIT', createdAt: new Date().toISOString() });
+    const visitorCount = rows.slice(1).filter(r => r[11] === 'SCHOLAR_VISIT' && r[0] === scholar[0]).length + 1;
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, visitorCount });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'ভিজিট সংরক্ষণ করা যায়নি।' }); }
 });
 
 app.post('/api/submissions', rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 }), upload.single('photo'), async (req, res) => {
