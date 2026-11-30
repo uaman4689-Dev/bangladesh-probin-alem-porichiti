@@ -306,12 +306,32 @@ app.get('/api/admin/files', isAdmin, async (req, res) => {
   try {
     const drive = getDriveOAuth();
     const result = await drive.files.list({
-      q: "'" + process.env.GOOGLE_DRIVE_FOLDER_ID + "' in parents and trashed=false",
+      q: "'" + process.env.GOOGLE_DRIVE_FOLDER_ID + "' in parents and trashed=false and description = 'Private archive upload; uploaded via admin panel'",
       pageSize: 50, orderBy: 'createdTime desc',
-      fields: 'files(id,name,mimeType,size,createdTime)', includeItemsFromAllDrives: true, supportsAllDrives: true
+      fields: 'files(id,name,mimeType,size,createdTime,description,parents)', includeItemsFromAllDrives: true, supportsAllDrives: true
     });
     res.json({ files: result.data.files || [] });
   } catch (err) { console.error(err); res.status(503).json({ error: 'Drive ফাইলের তালিকা পাওয়া যায়নি।' }); }
+});
+
+app.delete('/api/admin/files/:fileId', isAdmin, async (req, res) => {
+  try {
+    const drive = getDriveOAuth();
+    const meta = await drive.files.get({
+      fileId: req.params.fileId,
+      fields: 'id,name,description,parents,trashed',
+      supportsAllDrives: true
+    });
+    const parents = meta.data.parents || [];
+    if (!parents.includes(process.env.GOOGLE_DRIVE_FOLDER_ID) || meta.data.description !== 'Private archive upload; uploaded via admin panel' || meta.data.trashed) {
+      return res.status(404).json({ error: 'এই ফাইলটি অ্যাডমিনের ব্যক্তিগত আপলোড তালিকায় পাওয়া যায়নি।' });
+    }
+    await drive.files.delete({ fileId: req.params.fileId, supportsAllDrives: true });
+    res.json({ ok: true, message: 'ফাইলটি Google Drive থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।' });
+  } catch (err) {
+    console.error('Drive file delete failed:', err.message);
+    res.status(503).json({ error: 'Google Drive থেকে ফাইল মুছতে পারেনি। অনুমতি ও ফাইলের অবস্থা পরীক্ষা করুন।' });
+  }
 });
 
 app.get('/api/photo/:fileId', async (req, res) => {
