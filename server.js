@@ -235,7 +235,7 @@ app.get('/api/admin/meeting-requests', isAdmin, async (req, res) => {
     const rows = await readRows();
     const requests = rows.slice(1).map((r, i) => ({
       rowNumber: i + 2, id: r[0], status: r[1], scholarName: r[2],
-      visitorDetails: r[7] || '', phone: r[8] || '', createdAt: r[9] || ''
+      visitorDetails: r[7] || '', phone: r[8] || '', createdAt: r[9] || '', meetingDetails: r[21] || ''
     })).filter(r => r.id && rows[r.rowNumber - 1]?.[11] === 'MEETING_REQUEST');
     res.json({ requests });
   } catch (err) { console.error(err); res.status(503).json({ error: 'সাক্ষাৎ অনুরোধের তালিকা লোড করা যায়নি।' }); }
