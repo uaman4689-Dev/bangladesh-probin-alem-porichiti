@@ -183,7 +183,7 @@ app.get('/api/admin/scholars', isAdmin, async (req, res) => {
       institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK',
       meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO',
       scholarTypes:r[18] || '', meetingContactName:r[19] || '', meetingContactRole:r[20] || ''
-    })).filter(r => r.status === 'APPROVED' && (r[11] || 'SCHOLAR') === 'SCHOLAR' && r.id && r.name);
+    })).filter(r => r.status === 'APPROVED' && (rows[r.rowNumber - 1]?.[11] || 'SCHOLAR') === 'SCHOLAR' && r.id && r.name);
     res.json({ scholars });
   } catch (err) { console.error(err); res.status(503).json({ error: 'প্রকাশিত পরিচিতি লোড করা যায়নি।' }); }
 });
