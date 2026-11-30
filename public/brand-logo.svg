@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="বাংলাদেশ প্রবীণ আলেম পরিচিতি">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#08783d"/><stop offset="1" stop-color="#064b2b"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1bd"/><stop offset="1" stop-color="#d5ae58"/></linearGradient></defs>
+<path d="M256 28C183 28 112 83 83 154v202c0 55 77 94 173 126 96-32 173-71 173-126V154C400 83 329 28 256 28Z" fill="none" stroke="url(#g)" stroke-width="18"/>
+<path d="M256 66c-62 0-116 48-135 104v173c0 33 57 67 135 95 78-28 135-62 135-95V170C372 114 318 66 256 66Z" fill="#f9f7ed" stroke="#d6b96e" stroke-width="7"/>
+<path d="M256 94c-38 0-68 29-68 66 0 23 12 43 30 55-30 13-52 39-59 72h194c-7-33-29-59-59-72 18-12 30-32 30-55 0-37-30-66-68-66Z" fill="url(#g)"/>
+<path d="M256 117c-14 0-25 11-25 25 0 12 8 22 19 24l-8 36 14 14 14-14-8-36c11-2 19-12 19-24 0-14-11-25-25-25Z" fill="#f7f2df"/>
+<path d="M104 349q76-31 152 20 76-51 152-20v48q-76-31-152 20-76-51-152-20Z" fill="url(#gold)" stroke="#0b6a38" stroke-width="8" stroke-linejoin="round"/>
+<path d="M256 369v68M115 360v42q70-27 141 19 71-46 141-19v-42" fill="none" stroke="#0a6536" stroke-width="7" stroke-linecap="round"/>
+<path d="M141 345q115-44 230 0" fill="none" stroke="#d7b45f" stroke-width="7" stroke-linecap="round"/>
+</svg>
