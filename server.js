@@ -186,7 +186,7 @@ app.put('/api/member/profile',isMember,async(req,res)=>{
   catch(err){console.error(err);res.status(503).json({error:'প্রোফাইল আপডেট করা যায়নি।'});}
 });
 app.put('/api/member/bookmarks',isMember,async(req,res)=>{
-  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});const ids=Array.isArray(req.body?.ids)?[...new Set(req.body.ids.map(x=>String(x).slice(0,80))].slice(0,200):[];const rows=await readRows();const live=new Set(rows.slice(1).filter(r=>r[1]==='APPROVED'&&(r[11]||'SCHOLAR')==='SCHOLAR').map(r=>r[0]));const valid=ids.filter(id=>live.has(id));m.row[7]=JSON.stringify(valid);await updateMember(m.rowNumber,m.row.slice(0,8));res.json({ok:true,bookmarks:valid});}
+  try{const m=await currentMember(req);if(!m||m.row[1]!=='APPROVED')return res.status(401).json({error:'সদস্য অ্যাকাউন্ট পাওয়া যায়নি।'});const ids=Array.isArray(req.body?.ids)?[...new Set(req.body.ids.map(x=>String(x).slice(0,80)))].slice(0,200):[];const rows=await readRows();const live=new Set(rows.slice(1).filter(r=>r[1]==='APPROVED'&&(r[11]||'SCHOLAR')==='SCHOLAR').map(r=>r[0]));const valid=ids.filter(id=>live.has(id));m.row[7]=JSON.stringify(valid);await updateMember(m.rowNumber,m.row.slice(0,8));res.json({ok:true,bookmarks:valid});}
   catch(err){console.error(err);res.status(503).json({error:'সংরক্ষিত আলেম আপডেট করা যায়নি।'});}
 });
 app.get('/api/member/activity',isMember,async(req,res)=>{
