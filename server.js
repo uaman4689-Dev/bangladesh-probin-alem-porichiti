@@ -150,7 +150,7 @@ app.post('/api/meeting-requests', rateLimit({ windowMs: 60 * 60 * 1000, limit: 5
       recordType: 'MEETING_REQUEST'
     };
     await appendRecord(record);
-    res.status(201).json({ ok: true, message: 'সাক্ষাতের অনুরোধ জমা হয়েছে। যাচাইয়ের পর যোগাযোগ করা হবে।' });
+    res.status(201).json({ ok: true, id: record.id, message: 'সাক্ষাতের অনুরোধ জমা হয়েছে। অনুরোধ নম্বরটি সংরক্ষণ করুন: ' + record.id });
   } catch (err) { console.error(err); res.status(503).json({ error: 'অনুরোধ জমা নেওয়া যাচ্ছে না। পরে চেষ্টা করুন।' }); }
 });
 
@@ -169,7 +169,7 @@ app.post('/api/admin/logout', (req, res) => {
 app.get('/api/admin/submissions', isAdmin, async (req, res) => {
   try {
     const rows = await readRows();
-    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO', meetingContactName:r[19] || '', meetingContactRole:r[20] || '', bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING');
+    const submissions = rows.slice(1).map((r, i) => ({ rowNumber: i + 2, id:r[0], status:r[1], name:r[2], division:r[3], district:r[4], upazila:r[5], institution:r[6], institutionAddress:r[14] || '', meetingAvailability:r[15] || 'ASK', meetingContact:r[16] || '', meetingContactPublicConsent:r[17] || 'NO', meetingContactName:r[19] || '', meetingContactRole:r[20] || '', bio:r[7], submitterContact:r[8], createdAt:r[9], recordType:r[11] || 'SCHOLAR', photoFileId:r[12] || '' })).filter(r => r.status === 'PENDING' && (r.recordType || 'SCHOLAR') === 'SCHOLAR');
     res.json({ submissions });
   } catch (err) { console.error(err); res.status(503).json({ error: 'তালিকা লোড করা যায়নি।' }); }
 });
@@ -228,6 +228,45 @@ app.delete('/api/admin/scholars/:id', isAdmin, async (req, res) => {
   } catch (err) { console.error(err); res.status(503).json({ error:'পরিচিতি মুছে ফেলা যায়নি।' }); }
 });
 
+app.get('/api/admin/meeting-requests', isAdmin, async (req, res) => {
+  try {
+    const rows = await readRows();
+    const requests = rows.slice(1).map((r, i) => ({
+      rowNumber: i + 2, id: r[0], status: r[1], scholarName: r[2],
+      visitorDetails: r[7] || '', phone: r[8] || '', createdAt: r[9] || ''
+    })).filter(r => r.id && rows[r.rowNumber - 1]?.[11] === 'MEETING_REQUEST');
+    res.json({ requests });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'সাক্ষাৎ অনুরোধের তালিকা লোড করা যায়নি।' }); }
+});
+app.post('/api/admin/meeting-requests/:rowNumber/status', isAdmin, async (req, res) => {
+  try {
+    const rowNumber = Number(req.params.rowNumber);
+    const status = req.body?.status;
+    if (!Number.isInteger(rowNumber) || rowNumber < 2) return res.status(400).json({ error: 'রেকর্ড নম্বর সঠিক নয়।' });
+    if (!['APPROVED','REJECTED','COMPLETED'].includes(status)) return res.status(400).json({ error: 'সাক্ষাৎ অনুরোধের অবস্থা সঠিক নয়।' });
+    const rows = await readRows();
+    const current = rows[rowNumber - 1];
+    if (!current || current[11] !== 'MEETING_REQUEST') return res.status(404).json({ error: 'সাক্ষাৎ অনুরোধ পাওয়া যায়নি।' });
+    while (current.length < headers.length) current.push('');
+    current[1] = status;
+    current[10] = new Date().toISOString();
+    await updateRow(rowNumber, current.slice(0, headers.length));
+    res.json({ ok: true, message: status === 'APPROVED' ? 'সাক্ষাৎ অনুরোধ গ্রহণ করা হয়েছে।' : status === 'COMPLETED' ? 'সাক্ষাৎ সম্পন্ন হিসেবে চিহ্নিত হয়েছে।' : 'সাক্ষাৎ অনুরোধ বাতিল করা হয়েছে।' });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'সাক্ষাৎ অনুরোধের অবস্থা সংরক্ষণ করা যায়নি।' }); }
+});
+app.get('/api/meeting-requests/:id/status', async (req, res) => {
+  try {
+    const phone = String(req.query.phone || '').trim();
+    if (!phone) return res.status(400).json({ error: 'অনুরোধের সময় দেওয়া ফোন নম্বর দিন।' });
+    const rows = await readRows();
+    const row = rows.slice(1).find(r => r[0] === req.params.id && r[11] === 'MEETING_REQUEST' && String(r[8] || '').trim() === phone);
+    if (!row) return res.status(404).json({ error: 'অনুরোধ নম্বর বা ফোন নম্বর মেলেনি।' });
+    const labels = { PENDING: 'পর্যালোচনায় আছে', APPROVED: 'অনুরোধ গ্রহণ করা হয়েছে; যোগাযোগের ব্যবস্থা করা হবে', REJECTED: 'অনুরোধ গ্রহণ করা সম্ভব হয়নি', COMPLETED: 'সাক্ষাৎ সম্পন্ন হয়েছে' };
+    res.set('Cache-Control', 'no-store');
+    res.json({ id: row[0], scholarName: row[2], status: row[1], statusText: labels[row[1]] || 'অবস্থা আপডেট হয়নি', createdAt: row[9] });
+  } catch (err) { console.error(err); res.status(503).json({ error: 'অবস্থা যাচাই করা যাচ্ছে না।' }); }
+});
+
 app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res) => {
   try {
     const rowNumber = Number(req.params.rowNumber);
@@ -236,7 +275,7 @@ app.post('/api/admin/submissions/:rowNumber/decision', isAdmin, async (req, res)
     if (!['APPROVED','REJECTED'].includes(decision)) return res.status(400).json({ error: 'সিদ্ধান্ত সঠিক নয়।' });
     const rows = await readRows();
     const current = rows[rowNumber - 1];
-    if (!current || current[1] !== 'PENDING') return res.status(409).json({ error: 'এই তথ্যটি আর Pending অবস্থায় নেই। তালিকা রিফ্রেশ করুন।' });
+    if (!current || current[1] !== 'PENDING' || (current[11] || 'SCHOLAR') !== 'SCHOLAR') return res.status(409).json({ error: 'এই পরিচিতিটি আর Pending অবস্থায় নেই। তালিকা রিফ্রেশ করুন।' });
     current[1] = decision;
     current[10] = decision === 'APPROVED' ? new Date().toISOString() : '';
     while (current.length < headers.length) current.push('');
